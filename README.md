@@ -1,8 +1,8 @@
 # OpenCore EFI — Intel 11th Gen (Tiger Lake-U) Hackintosh
 
 Working OpenCore EFI for an **Intel 11th Gen Tiger Lake-U laptop**, currently running the latest
-**macOS Tahoe 26.7.2 (25G332)** with Intel Xe-LP graphics acceleration via
-[WhateverXe](https://github.com/b00t0x/WhateverXe).
+**macOS Tahoe 26.7.2 (25G332)** with Intel Xe-LP graphics acceleration via the
+[jkbuha `xps-unified` fork](https://github.com/jkbuha/WhateverXe) of WhateverXe (0.8.5).
 
 > ⚠️ **SMBIOS IS ZEROED OUT.** `MLB`, `SystemSerialNumber`, `SystemUUID` and `ROM` are all zeros.
 > The EFI will boot, but iMessage / FaceTime / App Store will not work until you generate your **own** SMBIOS.
@@ -25,9 +25,9 @@ Working OpenCore EFI for an **Intel 11th Gen Tiger Lake-U laptop**, currently ru
 
 **Working**
 - Boot, native framebuffer, internal panel 1920×1080, brightness slider
-- **Metal 2 acceleration** (`IntelAccelerator` active) on Tahoe 26.7.2 with stock WEX 0.8.0
+- **Metal 2 acceleration** (`IntelAccelerator` active) on Tahoe 26.7.2 with the jkbuha fork WEX 0.8.5
 - Audio: speakers + **headphones** (jack detection) with `layout-id = 21`
-- WiFi via `itlwm` + [HeliPort](https://github.com/OpenIntelWireless/HeliPort)
+- WiFi via `AirportItlwm` (native menu; `itlwm` + HeliPort included but disabled)
 - USB, battery, keyboard, S3-related ACPI, NVMe
 
 **Known problems on this hardware / OS build**
@@ -39,7 +39,7 @@ Working OpenCore EFI for an **Intel 11th Gen Tiger Lake-U laptop**, currently ru
   2026-11-08, then one panic on 2026-11-09 while the recovery queue drained). Single-pass recovery
   was active (`TGLRecoverySinglePassRequested`/`Ready = Yes`) and did not prevent the panic.
   Tracked upstream: [b00t0x/WhateverXe#40](https://github.com/b00t0x/WhateverXe/issues/40)
-  (same signature on Tahoe 26.7). Current build uses WEX 0.8.0 + Graphics 0.4.1; that issue is still
+  (same signature on Tahoe 26.7). Current build uses the jkbuha fork WEX 0.8.5 + Graphics 0.4.1; that issue is still
   open, so treat a repeat as a driver limitation, not a bad kext install.
 - **System sleep is disabled** (`sudo pmset -a disablesleep 1`) while the GPU driver is being
   validated. System sleep/wake is still marked experimental upstream.
@@ -50,11 +50,12 @@ Working OpenCore EFI for an **Intel 11th Gen Tiger Lake-U laptop**, currently ru
 
 ## Customizations in this EFI
 
-### 1. WhateverXe 0.8.0 on Tahoe (stock, unmodified) ⭐
-The bundled `Kexts/WhateverXe.kext` is the **unmodified upstream RELEASE 0.8.0**
-(`org.b00t0x.WhateverXe`, hash of `Contents/MacOS/WhateverXe` starts with `10735cdf…`), paired with
+### 1. WhateverXe (jkbuha fork) 0.8.5 on Tahoe ⭐
+The bundled `Kexts/WhateverXe.kext` is a build of the **`xps-unified` branch of
+[`jkbuha/WhateverXe`](https://github.com/jkbuha/WhateverXe)** (`org.b00t0x.WhateverXe`, version
+**0.8.5**, `Contents/MacOS/WhateverXe` = 2,072,048 bytes, sha256 starts with `b4dc48b4…`), paired with
 **WhateverXe Graphics 0.4.1** installed into `/Library` (Common + Tahoe receipts 0.4.1,
-`AppleIntelTGLCompat` 0.8.0).
+`AppleIntelTGLCompat` 0.8.0). See the fork section at the end for why this build is required here.
 
 Verify after boot:
 ```bash
@@ -63,12 +64,12 @@ ioreg -w0 -l | grep -aoE '"TGL(RecoverySinglePassRequested|RecoverySinglePassRea
 ioreg -rc IntelAccelerator | head -1
 system_profiler SPDisplaysDataType | grep -i metal
 ```
-Expected: WEX `0.8.0`, Compat `0.8.0`, `IntelAccelerator` present, `Metal Support: Metal 2`.
+Expected: WEX `0.8.5` (fork), Compat `0.8.0`, `IntelAccelerator` present, `Metal Support: Metal 2`.
 
 > **History:** with WEX 0.6.1 on Sequoia 24H232 the accelerator only started after patching the
 > `tglPrepareSequoiaMMIOUC()` fingerprint constant stored in the binary (`0x2cb71` → `0x2cba1`).
-> That workaround is obsolete: 0.7.0 and newer handle these builds and this repo now ships the stock
-> RELEASE kext. If you still run Sequoia 24H232, use WEX 0.6.1 with the patch described in the repo
+> That workaround is obsolete: 0.7.0 and newer handle these builds and this repo ships the jkbuha
+> fork (0.8.5). If you still run Sequoia 24H232, use WEX 0.6.1 with the patch described in the repo
 > history, or update to 0.7.0+.
 
 ### 2. `boot-args` must be in `NVRAM > Delete`
@@ -79,7 +80,7 @@ This config lists it.
 
 Current boot-args:
 ```
--allow3d -disablegfxfirmware -igfxdvmt
+-allow3d -disablegfxfirmware -igfxdvmt -wex-noccs
 ```
 
 ### 3. DVMT fixed at 60 MB
@@ -101,10 +102,10 @@ replacements that keep the OEM EC bookkeeping and notify `\_SB.PC00.GFX0.DD1F` u
 `BrightnessKeys.kext` is loaded for the ACPI path. **Not confirmed working on this machine** — the
 on-screen brightness slider works regardless (PNLF + WEX).
 
-### 6. WiFi: `itlwm` + HeliPort (AirportItlwm also included)
-`itlwm.kext` is enabled and `AirportItlwm.kext` disabled. `itlwm` exposes an Ethernet-like interface
-and needs the HeliPort app; `AirportItlwm` (2.4.0) gives the native WiFi menu and correct
-BT/WiFi coexistence but was slower on this 2.4 GHz-only network. Flip `Enabled` in `Kernel > Add` to switch.
+### 6. WiFi: `AirportItlwm` (itlwm also included)
+`AirportItlwm.kext` (2.4.0) is enabled and `itlwm.kext` (2.3.0) disabled. `AirportItlwm` gives the
+native WiFi menu and correct BT/WiFi coexistence. `itlwm` exposes an Ethernet-like interface and needs
+the HeliPort app; it was slower on this 2.4 GHz-only network. Flip `Enabled` in `Kernel > Add` to switch.
 
 ### 7. OpenCanopy boot picker
 `Misc > Boot > PickerMode = External` with `PickerVariant = Acidanthera\GoldenGate`, backed by
@@ -148,7 +149,7 @@ debugging).
 |---|---|---|
 | Lilu | 1.7.3 | https://github.com/acidanthera/Lilu |
 | VirtualSMC / SMCBatteryManager / SMCLightSensor / SMCProcessor / SMCSuperIO | 1.3.9 | https://github.com/acidanthera/VirtualSMC |
-| **WhateverXe** | **0.8.0** (stock RELEASE) | https://github.com/b00t0x/WhateverXe |
+| **WhateverXe** | **0.8.5** (jkbuha `xps-unified` fork) | https://github.com/jkbuha/WhateverXe |
 | AMFIPass (**Mod** build) | 1.4.1 | https://github.com/b00t0x/WhateverXe-Graphics (`extras/`) |
 | AppleALC | 1.9.9 | https://github.com/acidanthera/AppleALC |
 | BrightnessKeys | 1.0.4 | https://github.com/acidanthera/BrightnessKeys |
@@ -159,8 +160,8 @@ debugging).
 | VoodooPS2Controller (+ Keyboard/Mouse/Trackpad) | 2.3.8 | https://github.com/acidanthera/VoodooPS2 |
 | VoodooI2C (+ HID / GPIO / Services) | 2.9.1 | https://github.com/VoodooI2C/VoodooI2C |
 | VoodooInput | 1.1.7 | https://github.com/acidanthera/VoodooInput |
-| itlwm | 2.3.0 | https://github.com/OpenIntelWireless/itlwm |
-| AirportItlwm (disabled) | 2.4.0 | https://github.com/OpenIntelWireless/AirportItlwm |
+| itlwm (disabled) | 2.3.0 | https://github.com/OpenIntelWireless/itlwm |
+| AirportItlwm | 2.4.0 | https://github.com/OpenIntelWireless/AirportItlwm |
 | IntelBluetoothFirmware / IntelBTPatcher | 2.5.0 | https://github.com/OpenIntelWireless/IntelBluetoothFirmware |
 | BlueToolFixup | 2.7.3 | https://github.com/acidanthera/BrcmPatchRAM |
 
@@ -187,13 +188,46 @@ debugging).
 | | |
 |---|---|
 | macOS | 26.7.2 (25G332), Tahoe |
-| WhateverXe | 0.8.0 (RELEASE, stock) |
+| WhateverXe | 0.8.5 (jkbuha `xps-unified` fork) |
 | WhateverXe Graphics | 0.4.1 (Common + Tahoe), `AppleIntelTGLCompat` 0.8.0 |
-| Boot-args | `-allow3d -disablegfxfirmware -igfxdvmt` |
+| Boot-args | `-allow3d -disablegfxfirmware -igfxdvmt -wex-noccs` |
 | `csr-active-config` | `03080000` |
 
 ## Credits / license
 
-All kexts belong to their respective authors — see the table above. WhateverXe is BSD-3-Clause and is
-**redistributed here unmodified** (stock 0.8.0 RELEASE). Everything else in this repo is configuration
-data; use at your own risk.
+All kexts belong to their respective authors — see the table above. WhateverXe is BSD-3-Clause; the
+bundled kext is an unmodified build of the jkbuha `xps-unified` fork (0.8.5). Everything else in this
+repo is configuration data; use at your own risk.
+
+---
+
+## Driver fork used on this machine
+
+The kext in `EFI/OC/Kexts/WhateverXe.kext` is **not** upstream `b00t0x/WhateverXe`.
+It is a build of the `xps-unified` branch of **`github.com/jkbuha/WhateverXe`**
+(sha256 `b4dc48b499e48440…`, 2 072 048 bytes, reports version 0.8.5, BSD-3).
+
+Upstream carries none of the Tiger Lake work this board needs:
+
+| feature | upstream `main` | this fork |
+|---|---|---|
+| forcewake balance after a GPU hang | absent | present |
+| GT frequency floor (1500 MHz when the driver asks 0, i.e. no GuC) | absent | present |
+| POSH disabled by default | absent | present |
+| orphan stamp retirement after reset | absent | present |
+| `-wex-noccs` (disable dual-context) | absent | present |
+| RC6 / CSB forensics via ioreg | absent | present |
+
+Measured on this machine, same workload:
+
+| metric | upstream 0.8.5 | this fork |
+|---|---|---|
+| `WindowServer` during YouTube | 94 % | 31–37 % |
+| `MTLCompilerService` | 65–90 % | 0 % |
+| GPU resets per hour | 18 | 2 |
+
+Upstream 0.8.6 added an eDP display-sleep timeout fix but still has none of the
+above. **Do not swap this kext for upstream without re-testing.**
+
+See `CURRENT-STATE.md` for boot arguments, diagnostics and the issues that remain
+unsolved on this configuration.

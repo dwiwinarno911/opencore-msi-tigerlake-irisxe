@@ -944,9 +944,9 @@
 				<key>BundlePath</key>
 				<string>itlwm.kext</string>
 				<key>Comment</key>
-				<string>Intel WiFi (itlwm) - dikelola HeliPort</string>
+				<string>Intel WiFi (itlwm) - nonaktif, pakai AirportItlwm</string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/itlwm</string>
 				<key>MaxKernel</key>
@@ -962,15 +962,15 @@
 				<key>BundlePath</key>
 				<string>AirportItlwm.kext</string>
 				<key>Comment</key>
-				<string>Disabled: pakai itlwm + HeliPort</string>
+				<string>Intel WiFi (AirportItlwm) - aktif, native WiFi</string>
 				<key>Enabled</key>
-				<false/>
+				<true/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/AirportItlwm</string>
 				<key>MaxKernel</key>
-				<string>24.99.99</string>
+				<string>25.99.99</string>
 				<key>MinKernel</key>
-				<string>24.2.0</string>
+				<string>25.0.0</string>
 				<key>PlistPath</key>
 				<string>Contents/Info.plist</string>
 			</dict>
@@ -1228,7 +1228,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>-allow3d -disablegfxfirmware -igfxdvmt</string>
+				<string>-allow3d -disablegfxfirmware -igfxdvmt -wex-noccs</string>
 				<key>csr-active-config</key>
 				<data>
 				AwgAAA==
