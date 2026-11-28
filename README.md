@@ -1,7 +1,7 @@
 # OpenCore EFI — Intel 11th Gen (Tiger Lake-U) Hackintosh
 
 Working OpenCore EFI for an **Intel 11th Gen Tiger Lake-U laptop**, currently running the latest
-**macOS Tahoe 26.7.2 (25G332)** with Intel Xe-LP graphics acceleration via the
+**macOS Tahoe 26.7.3 (25G342)** with Intel Xe-LP graphics acceleration via the
 [jkbuha `xps-unified` fork](https://github.com/jkbuha/WhateverXe) of WhateverXe (0.8.5).
 
 > ⚠️ **SMBIOS IS ZEROED OUT.** `MLB`, `SystemSerialNumber`, `SystemUUID` and `ROM` are all zeros.
@@ -18,16 +18,16 @@ Working OpenCore EFI for an **Intel 11th Gen Tiger Lake-U laptop**, currently ru
 | iGPU | Intel Iris Xe, PCI `0x8086:0x9A49` rev `0x03` (96 EU) |
 | Audio | Realtek **ALC256** (`10EC:0256`), HDA controller `8086:A0C8` |
 | WiFi / BT | Intel combo module (USB BT transport) |
-| macOS | **26.7.2 (25G332), Tahoe** |
+| macOS | **26.7.3 (25G342), Tahoe** |
 | OpenCore | see `EFI/OC/OpenCore.efi` (config `MinimumVersion`/`Version` in `Misc`) |
 
 ## Status
 
 **Working**
 - Boot, native framebuffer, internal panel 1920×1080, brightness slider
-- **Metal 2 acceleration** (`IntelAccelerator` active) on Tahoe 26.7.2 with the jkbuha fork WEX 0.8.5
+- **Metal 2 acceleration** (`IntelAccelerator` active) on Tahoe 26.7.3 with the jkbuha fork WEX 0.8.5
 - Audio: speakers + **headphones** (jack detection) with `layout-id = 21`
-- WiFi via `AirportItlwm` (native menu; `itlwm` + HeliPort included but disabled)
+- WiFi via `AirportItlwm` (native menu, no extra app; `itlwm` included but disabled)
 - USB, battery, keyboard, S3-related ACPI, NVMe
 
 **Known problems on this hardware / OS build**
@@ -44,7 +44,7 @@ Working OpenCore EFI for an **Intel 11th Gen Tiger Lake-U laptop**, currently ru
 - **System sleep is disabled** (`sudo pmset -a disablesleep 1`) while the GPU driver is being
   validated. System sleep/wake is still marked experimental upstream.
 - **PS/2 ELAN v4 trackpad stutters** with `VoodooPS2Trackpad`. It is a PS/2 device (`ApplePS2Elan`), *not* I2C, so VoodooI2C is irrelevant here. Disabling the trackpad plugin makes the pointer perfectly smooth but loses tap-to-click/scroll (this is a clickpad with no physical buttons, so that trade-off is usually not acceptable).
-- Internal Intel Bluetooth is unreliable once `itlwm` is loaded, because `itlwm` exposes no `IO80211` interface (`bluetoothd` logs `WiFiManagerClientCopyDevices failed: NULL`, so BT/WiFi coexistence cannot be coordinated). Using a USB Bluetooth dongle (BCM20702) resolves it.
+- Internal Intel Bluetooth is unreliable when WiFi runs on `itlwm` (not used here), because `itlwm` exposes no `IO80211` interface (`bluetoothd` logs `WiFiManagerClientCopyDevices failed: NULL`, so BT/WiFi coexistence cannot be coordinated). The bundled `AirportItlwm` provides `IO80211`; a USB Bluetooth dongle (BCM20702) is a fallback.
 - DisplayPort/USB-C reconnection and some video decode paths remain unreliable — see the
   upstream "Known issues and limits" section.
 
@@ -102,10 +102,11 @@ replacements that keep the OEM EC bookkeeping and notify `\_SB.PC00.GFX0.DD1F` u
 `BrightnessKeys.kext` is loaded for the ACPI path. **Not confirmed working on this machine** — the
 on-screen brightness slider works regardless (PNLF + WEX).
 
-### 6. WiFi: `AirportItlwm` (itlwm also included)
+### 6. WiFi: `AirportItlwm` (`itlwm` also included)
 `AirportItlwm.kext` (2.4.0) is enabled and `itlwm.kext` (2.3.0) disabled. `AirportItlwm` gives the
-native WiFi menu and correct BT/WiFi coexistence. `itlwm` exposes an Ethernet-like interface and needs
-the HeliPort app; it was slower on this 2.4 GHz-only network. Flip `Enabled` in `Kernel > Add` to switch.
+native WiFi menu and correct BT/WiFi coexistence — **no extra app is needed**. `itlwm` is kept only as
+an alternative: it exposes an Ethernet-like interface and needs the HeliPort app, and was slower on this
+2.4 GHz-only network. Flip `Enabled` in `Kernel > Add` to switch.
 
 ### 7. OpenCanopy boot picker
 `Misc > Boot > PickerMode = External` with `PickerVariant = Acidanthera\GoldenGate`, backed by
@@ -118,7 +119,7 @@ On 24H232 the payload's Metal driver did not line up with Apple's precompiled ar
 `RB::load_library_archive`). `scripts/metal-archive-workaround.plist` is a per-user LaunchAgent that sets
 `RB_USE_BINARY_ARCHIVE=0`, `MTL_DEBUG_IGNORE_PRECOMPILED_BINARIES=1` and
 `MTL_DEBUG_IGNORE_PSO_FAIL_ON_MISS=1`, then restarts ControlCenter. It is **not installed** here and
-was not needed on Tahoe 26.7.2. Install only if ControlCenter crashes:
+was not needed on Tahoe 26.7.3. Install only if ControlCenter crashes:
 ```bash
 cp scripts/metal-archive-workaround.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.wex.metal-archive-workaround.plist
@@ -172,8 +173,7 @@ debugging).
 1. **WhateverXe Graphics pkg (0.4.1)** — https://github.com/b00t0x/WhateverXe-Graphics/releases
    Boot this EFI first (WEX must be loaded), then install the pkg; it puts the signed graphics stack in
    `/Library` and rebuilds AuxKC, then reboot. Required `csr-active-config = 03080000` (set here).
-2. **HeliPort** (only if you keep `itlwm`) — https://github.com/OpenIntelWireless/HeliPort/releases
-3. **GenSMBIOS** — generate your own SMBIOS before signing in to iCloud.
+2. **GenSMBIOS** — generate your own SMBIOS before signing in to iCloud.
 
 ## Order of operations for a fresh install
 
@@ -187,7 +187,7 @@ debugging).
 
 | | |
 |---|---|
-| macOS | 26.7.2 (25G332), Tahoe |
+| macOS | 26.7.3 (25G342), Tahoe |
 | WhateverXe | 0.8.5 (jkbuha `xps-unified` fork) |
 | WhateverXe Graphics | 0.4.1 (Common + Tahoe), `AppleIntelTGLCompat` 0.8.0 |
 | Boot-args | `-allow3d -disablegfxfirmware -igfxdvmt -wex-noccs` |
